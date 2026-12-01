@@ -29,8 +29,9 @@ import { ListArticleCommand } from "@clevercloud/client/cc-api-commands/article/
 import { ConfirmAuthMfaCommand } from "@clevercloud/client/cc-api-commands/auth/confirm-auth-mfa-command.js";
 import { CreateAuthMfaCommand } from "@clevercloud/client/cc-api-commands/auth/create-auth-mfa-command.js";
 import { DeleteAuthMfaCommand } from "@clevercloud/client/cc-api-commands/auth/delete-auth-mfa-command.js";
-import { GetAuthMfaBackupCodesCommand } from "@clevercloud/client/cc-api-commands/auth/get-auth-mfa-backup-codes-command.js";
+import { GetAuthMfaCommand } from "@clevercloud/client/cc-api-commands/auth/get-auth-mfa-command.js";
 import { RequestAuthPasswordResetCommand } from "@clevercloud/client/cc-api-commands/auth/request-auth-password-reset-command.js";
+import { ResetAuthMfaBackupCodesCommand } from "@clevercloud/client/cc-api-commands/auth/reset-auth-mfa-backup-codes-command.js";
 import { UpdateAuthPasswordCommand } from "@clevercloud/client/cc-api-commands/auth/update-auth-password-command.js";
 import { ListBackupCommand } from "@clevercloud/client/cc-api-commands/backup/list-backup-command.js";
 import { CreateCellarBucketCommand } from "@clevercloud/client/cc-api-commands/cellar/create-cellar-bucket-command.js";
@@ -134,9 +135,11 @@ import { GetLogDrainTestCommandCommand } from "@clevercloud/client/cc-api-comman
 import { ListLogDrainCommand } from "@clevercloud/client/cc-api-commands/log-drain/list-log-drain-command.js";
 import { ResetLogDrainCursorCommand } from "@clevercloud/client/cc-api-commands/log-drain/reset-log-drain-cursor-command.js";
 import { GetMateriaInfoCommand } from "@clevercloud/client/cc-api-commands/materia/get-materia-info-command.js";
+import { CheckMatomoVersionCommand } from "@clevercloud/client/cc-api-commands/matomo/check-matomo-version-command.js";
 import { GetMatomoInfoCommand } from "@clevercloud/client/cc-api-commands/matomo/get-matomo-info-command.js";
 import { RebootMatomoCommand } from "@clevercloud/client/cc-api-commands/matomo/reboot-matomo-command.js";
 import { RebuildMatomoCommand } from "@clevercloud/client/cc-api-commands/matomo/rebuild-matomo-command.js";
+import { UpdateMatomoVersionCommand } from "@clevercloud/client/cc-api-commands/matomo/update-matomo-version-command.js";
 import { CheckMetabaseVersionCommand } from "@clevercloud/client/cc-api-commands/metabase/check-metabase-version-command.js";
 import { GetMetabaseInfoCommand } from "@clevercloud/client/cc-api-commands/metabase/get-metabase-info-command.js";
 import { RebootMetabaseCommand } from "@clevercloud/client/cc-api-commands/metabase/reboot-metabase-command.js";
@@ -151,6 +154,7 @@ import { GetMigrationCommand } from "@clevercloud/client/cc-api-commands/migrati
 import { ListMigrationCommand } from "@clevercloud/client/cc-api-commands/migration/list-migration-command.js";
 import { ListMigrationPreorderCommand } from "@clevercloud/client/cc-api-commands/migration/list-migration-preorder-command.js";
 import { StartMigrationCommand } from "@clevercloud/client/cc-api-commands/migration/start-migration-command.js";
+import { GetMysqlInfoCommand } from "@clevercloud/client/cc-api-commands/mysql/get-mysql-info-command.js";
 import { CreateNetworkGroupCommand } from "@clevercloud/client/cc-api-commands/network-group/create-network-group-command.js";
 import { CreateNetworkGroupExternalPeerCommand } from "@clevercloud/client/cc-api-commands/network-group/create-network-group-external-peer-command.js";
 import { CreateNetworkGroupMemberCommand } from "@clevercloud/client/cc-api-commands/network-group/create-network-group-member-command.js";
@@ -164,6 +168,12 @@ import { GetNetworkGroupWireguardConfigurationCommand } from "@clevercloud/clien
 import { GetNetworkGroupWireguardConfigurationUrlCommand } from "@clevercloud/client/cc-api-commands/network-group/get-network-group-wireguard-configuration-url-command.js";
 import { ListNetworkGroupCommand } from "@clevercloud/client/cc-api-commands/network-group/list-network-group-command.js";
 import { SearchNetworkGroupCommand } from "@clevercloud/client/cc-api-commands/network-group/search-network-group-command.js";
+import { ListAddonCreationConfigurationNoticeCommand } from "@clevercloud/client/cc-api-commands/notice/list-addon-creation-configuration-notice-command.js";
+import { ListAddonCreationListNoticeCommand } from "@clevercloud/client/cc-api-commands/notice/list-addon-creation-list-notice-command.js";
+import { ListAddonNoticeCommand } from "@clevercloud/client/cc-api-commands/notice/list-addon-notice-command.js";
+import { ListApplicationNoticeCommand } from "@clevercloud/client/cc-api-commands/notice/list-application-notice-command.js";
+import { ListHomeNoticeCommand } from "@clevercloud/client/cc-api-commands/notice/list-home-notice-command.js";
+import { ListOrganisationNoticeCommand } from "@clevercloud/client/cc-api-commands/notice/list-organisation-notice-command.js";
 import { CreateEmailNotificationCommand } from "@clevercloud/client/cc-api-commands/notification/create-email-notification-command.js";
 import { CreateWebhookNotificationCommand } from "@clevercloud/client/cc-api-commands/notification/create-webhook-notification-command.js";
 import { DeleteEmailNotificationCommand } from "@clevercloud/client/cc-api-commands/notification/delete-email-notification-command.js";
@@ -209,6 +219,7 @@ import { CreatePaymentMethodCommand } from "@clevercloud/client/cc-api-commands/
 import { DeletePaymentMethodCommand } from "@clevercloud/client/cc-api-commands/payment-method/delete-payment-method-command.js";
 import { ListPaymentMethodCommand } from "@clevercloud/client/cc-api-commands/payment-method/list-payment-method-command.js";
 import { SetPrimaryPaymentMethodCommand } from "@clevercloud/client/cc-api-commands/payment-method/set-primary-payment-method-command.js";
+import { GetPostgresqlInfoCommand } from "@clevercloud/client/cc-api-commands/postgresql/get-postgresql-info-command.js";
 import { GetPriceSystemCommand } from "@clevercloud/client/cc-api-commands/price-system/get-price-system-command.js";
 import { GetProductAddonCommand } from "@clevercloud/client/cc-api-commands/product/get-product-addon-command.js";
 import { GetProductAddonVersionsCommand } from "@clevercloud/client/cc-api-commands/product/get-product-addon-versions-command.js";
@@ -225,6 +236,7 @@ import { SetProfilePrimaryEmailAddressCommand } from "@clevercloud/client/cc-api
 import { UpdateProfileAvatarCommand } from "@clevercloud/client/cc-api-commands/profile/update-profile-avatar-command.js";
 import { UpdateProfileCommand } from "@clevercloud/client/cc-api-commands/profile/update-profile-command.js";
 import { GetPulsarInfoCommand } from "@clevercloud/client/cc-api-commands/pulsar/get-pulsar-info-command.js";
+import { GetRedisInfoCommand } from "@clevercloud/client/cc-api-commands/redis/get-redis-info-command.js";
 import { CreatePersonalSshKeyCommand } from "@clevercloud/client/cc-api-commands/ssh-key/create-personal-ssh-key-command.js";
 import { DeletePersonalSshKeyCommand } from "@clevercloud/client/cc-api-commands/ssh-key/delete-personal-ssh-key-command.js";
 import { ListGithubSshKeyCommand } from "@clevercloud/client/cc-api-commands/ssh-key/list-github-ssh-key-command.js";
@@ -276,8 +288,9 @@ export const commands: Record<string, new (params?: any) => any> = {
   ConfirmAuthMfaCommand,
   CreateAuthMfaCommand,
   DeleteAuthMfaCommand,
-  GetAuthMfaBackupCodesCommand,
+  GetAuthMfaCommand,
   RequestAuthPasswordResetCommand,
+  ResetAuthMfaBackupCodesCommand,
   UpdateAuthPasswordCommand,
   ListBackupCommand,
   CreateCellarBucketCommand,
@@ -381,9 +394,11 @@ export const commands: Record<string, new (params?: any) => any> = {
   ListLogDrainCommand,
   ResetLogDrainCursorCommand,
   GetMateriaInfoCommand,
+  CheckMatomoVersionCommand,
   GetMatomoInfoCommand,
   RebootMatomoCommand,
   RebuildMatomoCommand,
+  UpdateMatomoVersionCommand,
   CheckMetabaseVersionCommand,
   GetMetabaseInfoCommand,
   RebootMetabaseCommand,
@@ -398,6 +413,7 @@ export const commands: Record<string, new (params?: any) => any> = {
   ListMigrationCommand,
   ListMigrationPreorderCommand,
   StartMigrationCommand,
+  GetMysqlInfoCommand,
   CreateNetworkGroupCommand,
   CreateNetworkGroupExternalPeerCommand,
   CreateNetworkGroupMemberCommand,
@@ -411,6 +427,12 @@ export const commands: Record<string, new (params?: any) => any> = {
   GetNetworkGroupWireguardConfigurationUrlCommand,
   ListNetworkGroupCommand,
   SearchNetworkGroupCommand,
+  ListAddonCreationConfigurationNoticeCommand,
+  ListAddonCreationListNoticeCommand,
+  ListAddonNoticeCommand,
+  ListApplicationNoticeCommand,
+  ListHomeNoticeCommand,
+  ListOrganisationNoticeCommand,
   CreateEmailNotificationCommand,
   CreateWebhookNotificationCommand,
   DeleteEmailNotificationCommand,
@@ -456,6 +478,7 @@ export const commands: Record<string, new (params?: any) => any> = {
   DeletePaymentMethodCommand,
   ListPaymentMethodCommand,
   SetPrimaryPaymentMethodCommand,
+  GetPostgresqlInfoCommand,
   GetPriceSystemCommand,
   GetProductAddonCommand,
   GetProductAddonVersionsCommand,
@@ -472,6 +495,7 @@ export const commands: Record<string, new (params?: any) => any> = {
   UpdateProfileAvatarCommand,
   UpdateProfileCommand,
   GetPulsarInfoCommand,
+  GetRedisInfoCommand,
   CreatePersonalSshKeyCommand,
   DeletePersonalSshKeyCommand,
   ListGithubSshKeyCommand,

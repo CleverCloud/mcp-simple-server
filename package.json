@@ -30,7 +30,7 @@
     "generate-catalog": "node scripts/generate-catalog.ts"
   },
   "dependencies": {
-    "@clevercloud/client": "^12.6.7",
+    "@clevercloud/client": "12.6.13",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
   },

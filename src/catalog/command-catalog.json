@@ -961,7 +961,7 @@
   {
     "className": "ConfirmAuthMfaCommand",
     "category": "auth",
-    "description": "Confirms a second factor enrolment by proving the authenticator app is correctly set up.",
+    "description": "Confirms a second factor enrolment by proving the authenticator app is correctly set up, and returns the backup codes once.",
     "endpoints": [
       "[POST] /v2/self/mfa/:XXX/confirmation"
     ],
@@ -986,6 +986,11 @@
         "type": "boolean",
         "required": false,
         "description": "Whether to invalidate every other session and token of the account."
+      },
+      "shouldResolveRefusedCredential": {
+        "type": "boolean",
+        "required": false,
+        "description": "Whether a refused credential resolves as a result instead of rejecting. A rejection reaches the `hooks.onError` callback given to the client, which may take the 401 of a mistyped password for an expired session. Set it to handle the refusal as a result that is never reported. The output then carries a `type` telling the success from each refusal."
       }
     },
     "types": {
@@ -1010,6 +1015,11 @@
         "type": "string",
         "required": true,
         "description": "Current account password. Sent base64-encoded in the `X-Clever-Password` header."
+      },
+      "shouldResolveRefusedCredential": {
+        "type": "boolean",
+        "required": false,
+        "description": "Whether a refused credential resolves as a result instead of rejecting. A rejection reaches the `hooks.onError` callback given to the client, which may take the 401 of a mistyped password for an expired session. Set it to handle the refusal as a result that is never reported. The output then carries a `type` telling the success from each refusal."
       }
     },
     "types": {
@@ -1034,6 +1044,11 @@
         "type": "string",
         "required": true,
         "description": "Current account password. Sent base64-encoded in the `X-Clever-Password` header."
+      },
+      "shouldResolveRefusedCredential": {
+        "type": "boolean",
+        "required": false,
+        "description": "Whether a refused credential resolves as a result instead of rejecting. A rejection reaches the `hooks.onError` callback given to the client, which may take the 401 of a mistyped password for an expired session. Set it to handle the refusal as a result that is never reported. The output then carries a `type` telling the success from each refusal."
       }
     },
     "types": {
@@ -1041,23 +1056,18 @@
     }
   },
   {
-    "className": "GetAuthMfaBackupCodesCommand",
+    "className": "GetAuthMfaCommand",
     "category": "auth",
-    "description": "Retrieves the backup codes that let the current user sign in when the authenticator app is lost.",
+    "description": "Tells whether a second authentication factor is turned on for the current user, and how many of its backup codes are left.",
     "endpoints": [
-      "[GET] /v2/self/mfa/:XXX/backupcodes"
+      "[GET] /v2/self/mfa/:XXX"
     ],
     "isStream": false,
     "params": {
       "kind": {
         "type": "MfaKind",
         "required": true,
-        "description": "Kind of second factor the codes back up."
-      },
-      "password": {
-        "type": "string",
-        "required": true,
-        "description": "Current account password. Sent base64-encoded in the `X-Clever-Password` header."
+        "description": "Kind of second factor."
       }
     },
     "types": {
@@ -1088,6 +1098,35 @@
         "required": false,
         "description": "Identifier of the partner the reset flow should be branded for."
       }
+    }
+  },
+  {
+    "className": "ResetAuthMfaBackupCodesCommand",
+    "category": "auth",
+    "description": "Replaces the backup codes of the current user with a new set, and returns it once.",
+    "endpoints": [
+      "[POST] /v2/self/mfa/:XXX/backupcodes"
+    ],
+    "isStream": false,
+    "params": {
+      "kind": {
+        "type": "MfaKind",
+        "required": true,
+        "description": "Kind of second factor the codes back up."
+      },
+      "password": {
+        "type": "string",
+        "required": true,
+        "description": "Current account password. Sent base64-encoded in the `X-Clever-Password` header."
+      },
+      "shouldResolveRefusedCredential": {
+        "type": "boolean",
+        "required": false,
+        "description": "Whether a refused credential resolves as a result instead of rejecting. A rejection reaches the `hooks.onError` callback given to the client, which may take the 401 of a mistyped password for an expired session. Set it to handle the refusal as a result that is never reported. The output then carries a `type` telling the success from each refusal."
+      }
+    },
+    "types": {
+      "MfaKind": "\"NONE\" | \"TOTP\""
     }
   },
   {
@@ -3978,6 +4017,22 @@
     }
   },
   {
+    "className": "CheckMatomoVersionCommand",
+    "category": "matomo",
+    "description": "Checks which Matomo versions an add-on can be moved to, and whether it is behind.",
+    "endpoints": [
+      "[GET] /v4/addon-providers/addon-matomo/addons/:XXX/version/check"
+    ],
+    "isStream": false,
+    "params": {
+      "addonId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the add-on. Resolved to the provider-side identifier before the request is sent."
+      }
+    }
+  },
+  {
     "className": "GetMatomoInfoCommand",
     "category": "matomo",
     "description": "Retrieves a Matomo add-on, with the URL to reach it and the resources it is built on.",
@@ -4022,6 +4077,27 @@
         "type": "string",
         "required": true,
         "description": "Identifier of the add-on. Resolved to the provider-side identifier before the request is sent."
+      }
+    }
+  },
+  {
+    "className": "UpdateMatomoVersionCommand",
+    "category": "matomo",
+    "description": "Moves an add-on to another Matomo version.",
+    "endpoints": [
+      "[POST] /v4/addon-providers/addon-matomo/addons/:XXX/version/update"
+    ],
+    "isStream": false,
+    "params": {
+      "addonId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the add-on. Resolved to the provider-side identifier before the request is sent."
+      },
+      "targetVersion": {
+        "type": "string",
+        "required": true,
+        "description": "Version to move the instance to. Has to be one of the `availableVersions` of the version check."
       }
     }
   },
@@ -4381,6 +4457,25 @@
       "addonId": {
         "type": "string",
         "required": true
+      }
+    }
+  },
+  {
+    "className": "GetMysqlInfoCommand",
+    "category": "mysql",
+    "description": "Retrieves the details of a MySQL add-on: its version, plan, zone and status, the database it serves with its credentials, and its features.",
+    "endpoints": [
+      "[GET] /v4/addon-providers/mysql-addon/addons/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "addonId": {
+        "type": "string",
+        "required": true
+      },
+      "ownerId": {
+        "type": "string",
+        "required": false
       }
     }
   },
@@ -4759,6 +4854,101 @@
     },
     "types": {
       "NetworkGroupComponentType": "\"CleverPeer\" | \"ExternalPeer\" | \"Member\" | \"NetworkGroup\""
+    }
+  },
+  {
+    "className": "ListAddonCreationConfigurationNoticeCommand",
+    "category": "notice",
+    "description": "Lists the notices to show in the add-on creation flow once a provider is chosen, while the user configures the add-on, oldest first, in the user's language.",
+    "endpoints": [
+      "[GET] /v4/notices/addon-creation-configuration/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "ownerId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the organisation."
+      },
+      "addonProviderId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the chosen add-on provider, for example `postgresql-addon`."
+      }
+    }
+  },
+  {
+    "className": "ListAddonCreationListNoticeCommand",
+    "category": "notice",
+    "description": "Lists the notices to show on the add-on provider list of the creation flow, oldest first, in the user's language.",
+    "endpoints": [
+      "[GET] /v4/notices/addon-creation-list"
+    ],
+    "isStream": false,
+    "params": {
+      "ownerId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the organisation."
+      }
+    }
+  },
+  {
+    "className": "ListAddonNoticeCommand",
+    "category": "notice",
+    "description": "Lists the notices to show on an add-on overview, oldest first, in the user's language.",
+    "endpoints": [
+      "[GET] /v4/notices/addons/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "addonId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the add-on, either its `addon_` id or its real id."
+      }
+    }
+  },
+  {
+    "className": "ListApplicationNoticeCommand",
+    "category": "notice",
+    "description": "Lists the notices to show on an application overview, oldest first, in the user's language.",
+    "endpoints": [
+      "[GET] /v4/notices/applications/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "applicationId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the application."
+      }
+    }
+  },
+  {
+    "className": "ListHomeNoticeCommand",
+    "category": "notice",
+    "description": "Lists the notices to show on the console home page, oldest first, in the user's language.",
+    "endpoints": [
+      "[GET] /v4/notices/home"
+    ],
+    "isStream": false,
+    "params": {}
+  },
+  {
+    "className": "ListOrganisationNoticeCommand",
+    "category": "notice",
+    "description": "Lists the notices to show on an organisation overview, oldest first, in the user's language.",
+    "endpoints": [
+      "[GET] /v4/notices/organisations/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "ownerId": {
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the organisation."
+      }
     }
   },
   {
@@ -5852,6 +6042,25 @@
     }
   },
   {
+    "className": "GetPostgresqlInfoCommand",
+    "category": "postgresql",
+    "description": "Retrieves the details of a PostgreSQL add-on: its version, plan, zone and status, the database it serves with its credentials, and its features.",
+    "endpoints": [
+      "[GET] /v4/addon-providers/postgresql-addon/addons/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "addonId": {
+        "type": "string",
+        "required": true
+      },
+      "ownerId": {
+        "type": "string",
+        "required": false
+      }
+    }
+  },
+  {
     "className": "GetPriceSystemCommand",
     "category": "price-system",
     "description": "Gets the price system for the given organisation, or the public price system when `ownerId` is omitted (used e.g. by an anonymous pricing simulator).",
@@ -6174,6 +6383,25 @@
         "type": "string",
         "required": true,
         "description": "Identifier of the Pulsar add-on."
+      }
+    }
+  },
+  {
+    "className": "GetRedisInfoCommand",
+    "category": "redis",
+    "description": "Retrieves the details of a Redis add-on: its version, plan, zone, status and role, the port it listens on, and its features. The provider leaves the host and the password out.",
+    "endpoints": [
+      "[GET] /v4/addon-providers/redis-addon/addons/:XXX"
+    ],
+    "isStream": false,
+    "params": {
+      "addonId": {
+        "type": "string",
+        "required": true
+      },
+      "ownerId": {
+        "type": "string",
+        "required": false
       }
     }
   },
