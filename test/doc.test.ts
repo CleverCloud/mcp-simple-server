@@ -137,6 +137,16 @@ describe("doc", () => {
     assert.equal(text, 'No documentation pages found for "kubernetes". Available categories: Runtimes, Add-ons');
   });
 
+  test("lists at most 20 pages for a broad query", async () => {
+    // Short URLs: the 20 pages must fit in the output budget of these tests
+    const pages = Array.from({ length: 25 }, (_, i) => `- [P${i}](https://www.clever.cloud/d${i})`);
+    mockFetch(() => new Response(`## G\n${pages.join("\n")}\n`));
+    const doc = await connect();
+    const { text } = await doc({ query: "clever" });
+    assert.match(text, /^Found 25 pages, showing the first 20: refine the query to see the others\./);
+    assert.equal(text.match(/^- \[/gm)?.length, 20);
+  });
+
   test("lists first the pages whose title holds the terms", async () => {
     const index = `## Runtimes
 - [Ruby](https://www.clever.cloud/developers/doc/applications/ruby/): Installs the gems with bundler

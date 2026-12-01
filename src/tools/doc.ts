@@ -79,6 +79,9 @@ The documentation covers concepts, runtimes, add-ons, CLI, deployment, and refer
 
 // Pages that hold only some of the terms can be many: only the best are listed
 const MAX_PARTIAL_PAGES = 10;
+// A broad query, such as "deploy", can match half of the index: the rest of
+// the list would fill the output budget without helping to choose
+const MAX_PAGES = 20;
 
 function searchIndex(index: DocEntry[], query: string, terms: string[]): string {
   const { matches, partial, terms: kept } = matchTerms(index, terms, {
@@ -99,14 +102,16 @@ function searchIndex(index: DocEntry[], query: string, terms: string[]): string 
   };
   const shown = partial
     ? matches.slice(0, MAX_PARTIAL_PAGES)
-    : matches.toSorted((a, b) => titleMatches(b) - titleMatches(a));
+    : matches.toSorted((a, b) => titleMatches(b) - titleMatches(a)).slice(0, MAX_PAGES);
   const formatted = shown.map((entry) => {
     const description = entry.description ? `\n  ${entry.description}` : "";
     return `- [${entry.category}] ${entry.title}\n  ${entry.url}${description}`;
   });
   const header = partial
     ? `No page matches every term of ${quoteQuery(query)}: these ${shown.length} match some of them, best first.`
-    : `Found ${matches.length} page(s).`;
+    : shown.length < matches.length
+      ? `Found ${matches.length} pages, showing the first ${shown.length}: refine the query to see the others.`
+      : `Found ${matches.length} page(s).`;
   return `${header} Use the \`url\` parameter to read one in full.\n\n${formatted.join("\n\n")}`;
 }
 
