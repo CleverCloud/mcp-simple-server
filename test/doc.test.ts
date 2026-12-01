@@ -15,6 +15,7 @@ const INDEX = `# Clever Cloud documentation
 
 ## Add-ons
 - [PostgreSQL](https://www.clever.cloud/developers/doc/addons/postgresql/): Managed PostgreSQL databases
+- [OpenAPI](https://api.clever-cloud.com/openapi.json): Specification of the PostgreSQL API
 `;
 
 function html(body: string): Response {
@@ -121,6 +122,12 @@ describe("doc", () => {
     assert.equal(failed.isError, true);
     assert.match(failed.text, /the documentation index cannot be loaded \(HTTP 503/);
     assert.equal((await doc({ query: "nodejs" })).isError, false);
+  });
+
+  test("leaves out of the index the pages it can't fetch", async () => {
+    mockFetch();
+    const doc = await connect();
+    assert.match((await doc({ query: "openapi" })).text, /^No documentation pages found for "openapi"\./);
   });
 
   test("lists the categories when no page matches", async () => {

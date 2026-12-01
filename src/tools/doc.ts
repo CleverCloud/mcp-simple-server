@@ -213,7 +213,8 @@ async function fetchIndex(): Promise<DocEntry[]> {
 }
 
 // Parses the llms.txt format: `## Category` headings followed by
-// `- [Title](URL): Description` bullet entries.
+// `- [Title](URL): Description` bullet entries. Entries the tool can't fetch,
+// such as the OpenAPI specification on another host, are left out.
 function parseIndex(content: string): DocEntry[] {
   const entries: DocEntry[] = [];
   let currentCategory = "";
@@ -225,7 +226,8 @@ function parseIndex(content: string): DocEntry[] {
       continue;
     }
     const linkMatch = /^-\s+\[([^\]]+)\]\((https?:\/\/[^)]+)\)(?::\s*(.*))?$/.exec(line);
-    if (linkMatch) {
+    const url = linkMatch && URL.parse(linkMatch[2]!);
+    if (linkMatch && url && !checkPageUrl(url)) {
       entries.push({
         category: currentCategory,
         title: linkMatch[1]!,
