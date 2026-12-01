@@ -38,15 +38,39 @@ However, Cloudflare's implementation relies on processing a raw OpenAPI specific
 
 This is simpler than the OpenAPI-spec-based variant, which requires a spec processor and a cron job to stay in sync.
 
-### 3. No sandbox / no Worker isolation
+### 3. A process confined by the Node.js permission model
 
-**Decision**: Execute user-provided code as the body of an `AsyncFunction`, directly in the Node.js process.
+**Decision**: Run the code as the body of an `AsyncFunction` in a child process, started with `--permission` and an empty environment. The process may read its own module and one helper, nothing else: no network, no subprocess. Its client sends each command to the server over IPC, and the server sends it with the real client, which holds the token.
 
-**Rationale**: The MCP server runs locally on the user's machine as a stdio process. An agent the user chose to trust with their Clever Cloud account drives it, and often already has broader access to the machine (shell, files).
+**Rationale**: Until December 2026, the code ran in the server process, without a sandbox. The server is local, and the agent that drives it often has broader access to the machine. Tests then showed what this cost:
 
-Isolating the code would add complexity for little benefit in that setting. The trade-off is that the code runs with the rights of the server process (environment, files, network), like any local program the user runs.
+- The code could read the token and send it elsewhere: masking only caught exact copies
+- A timeout could not stop the code, and a CPU-bound loop blocked the whole server
+- A throw from a timer, or output on stdout, could stop the server or break its MCP channel
 
-A configurable timeout (`CC_MCP_TIMEOUT_MS`, default 30s) and the MCP cancellation abort the requests made through the client and stop waiting for the code. They cannot stop the code itself: code ignoring the signal keeps running in the background, an operation the API already processed may have taken effect, and code that keeps the CPU busy blocks the event loop, so the timeout cannot even fire.
+The permission model of Node.js 26 removes these risks for the price of a process per execution, about 50 ms, and of an IPC protocol. A timeout or a cancellation now kills the process.
+
+**Limits**: Node.js presents its permission model as a seat belt against mistakes, not as a barrier against hostile code.
+
+The model has gaps, which the server and the runner close by hand:
+
+- `node:sqlite` reads and writes files despite the model: the process starts with `--no-experimental-sqlite`
+- Signals and priorities escape the model: the runner removes `process.kill` and `os.setPriority` before the code runs
+- The heap limit leaves out Buffers: the process reports its memory, and the server stops it beyond 1 GB
+- The code could silence these reports or block the process: the server stops it after 3 s without one
+- WebAssembly memory escapes the reports: the runner removes WebAssembly and the new contexts of `node:vm`
+
+These limits stop accidents, not hostile code, which can still get past them:
+
+- It can allocate a lot of memory within those 3 s
+- It can send reports of its own, which keep it alive and understate its memory
+- It can hold memory in Blobs, which the reports don't count
+
+Only a measure taken by the server, through the operating system, would close these gaps.
+
+A strong isolation would need separate V8 isolates or a container: heavier, and not needed for a single-user tool driven by a trusted agent.
+
+A configurable timeout (`CC_MCP_TIMEOUT_MS`, default 30s) and the MCP cancellation stop the process and abort its requests. An operation the API already processed may have taken effect.
 
 ### 4. API Token authentication only
 
@@ -82,5 +106,6 @@ An API token acts with all the rights of its account: it can't be limited to som
 - Adding new commands requires regenerating the catalog (`npm run generate-catalog`)
 - Upgrading `@clevercloud/client` can remove or rename commands that agents used: the diff of the catalog shows them
 - No type safety on LLM-generated code (errors are caught at runtime and returned to the LLM)
-- The timeout cancels the client requests, but not the code: a CPU-bound loop blocks the single-threaded process
+- Each execution starts a process: about 50 ms, small next to an API call
+- Every message from that process comes from untrusted code, and the server checks it
 - No multi-tenant safety — this is a single-user, local-execution tool by design

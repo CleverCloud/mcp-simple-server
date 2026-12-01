@@ -16,7 +16,9 @@ The rules of the project apply to coding agents. The [README](./README.md) descr
 - The catalog and the registry are generated: a wrong command description comes from `@clevercloud/client`, and gets fixed there
 - Tool descriptions reach the context of the agent in every session: keep them short
 - Stdout carries the MCP messages: log with `console`, which goes to stderr, never with `process.stdout`
-- The code of `execute` runs with the rights of the server: anything added to its scope widens the [security model](./README.md#security-model)
+- `src/sandbox/code-runner.ts` may import only built-ins and `src/tools/result.ts`: the sandbox lets it read no other file
+- The messages of that process come from untrusted code: `src/sandbox/sandbox.ts` checks each one before acting on it
+- The permission model misses some built-ins, such as `node:sqlite` or `process.kill`: check a new one in the sandbox
 
 ## Boundaries
 
