@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { Config } from "../config.ts";
 import { matchTerms, quoteQuery, toTerms } from "./matching.ts";
-import type { TextResult } from "./result.ts";
+import { cutText, type TextResult } from "./result.ts";
 
 const LLMS_TXT_URL = "https://www.clever.cloud/developers/llms.txt";
 const ALLOWED_HOST = "www.clever.cloud";
@@ -244,7 +244,7 @@ async function readText(response: Response, maxLength: number): Promise<{ text: 
       if (done) return { text, truncated: false };
       // One character past the limit tells that there is more
       text += value.slice(0, maxLength + 1 - text.length);
-      if (text.length > maxLength) return { text: text.slice(0, maxLength), truncated: true };
+      if (text.length > maxLength) return { text: cutText(text, maxLength), truncated: true };
     }
   } finally {
     await reader.cancel();

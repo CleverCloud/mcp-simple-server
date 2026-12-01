@@ -29,6 +29,15 @@ describe("createTextResult", () => {
     assert.match(text, /^x+\n\n\.\.\. \(truncated to the 100 characters output budget\)$/);
   });
 
+  test("never cuts a character that takes two code units in half", () => {
+    const loneHalf = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/;
+    for (const prefix of ["", "x"]) {
+      const text = textOf(prefix + "😀".repeat(100));
+      assert.ok(text.length <= 100);
+      assert.doesNotMatch(text, loneHalf);
+    }
+  });
+
   test("stays within a budget smaller than the truncation notice", () => {
     const [content] = createTextResult({ apiToken: "secret-token", maxOutputLength: 10 })("x".repeat(100)).content;
     assert.equal(content?.type === "text" && content.text.length, 10);

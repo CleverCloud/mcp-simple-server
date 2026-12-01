@@ -30,7 +30,17 @@ export function maskToken(text: string, apiToken: string): string {
 function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   const notice = `\n\n... (truncated to the ${maxLength} characters output budget)`;
-  return `${text.slice(0, Math.max(0, maxLength - notice.length))}${notice}`.slice(0, maxLength);
+  return `${cutText(text, maxLength - notice.length)}${notice}`.slice(0, maxLength);
+}
+
+/**
+ * The first `length` code units of `text`, or one fewer rather than half of a
+ * character, such as an emoji, that takes two
+ */
+export function cutText(text: string, length: number): string {
+  const cut = text.slice(0, Math.max(0, length));
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 // Values to render may be huge, cyclic, or come with getters and custom

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { createExecutionClient } from "../client/execution-client.ts";
 import { commands } from "../commands/command-registry.ts";
 import type { Config } from "../config.ts";
-import { INSPECT_OPTIONS, inspectSafely, maskToken, type TextResult } from "./result.ts";
+import { cutText, INSPECT_OPTIONS, inspectSafely, maskToken, type TextResult } from "./result.ts";
 
 const AsyncFunction = async function () {}.constructor as new (
   ...params: string[]
@@ -122,7 +122,7 @@ function createConsole(budget: number, mask: (text: string) => string) {
         omitted++;
         return;
       }
-      const line = mask(prefix + formatWithOptions(INSPECT_OPTIONS, ...args)).slice(0, budget - size);
+      const line = cutText(mask(prefix + formatWithOptions(INSPECT_OPTIONS, ...args)), budget - size);
       lines.push(line);
       // The newline joining the lines counts too
       size += line.length + 1;
