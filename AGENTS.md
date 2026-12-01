@@ -2,7 +2,7 @@
 
 ## Project
 
-Code Mode MCP server for Clever Cloud. Exposes the full Clever Cloud API (~245 commands) through three MCP tools (`search`, `execute`, `doc`) instead of one tool per endpoint. The agent writes JavaScript code that runs against a pre-authenticated `@clevercloud/client` instance, and can fetch Clever Cloud documentation on demand.
+Code Mode MCP server for Clever Cloud. Exposes the full Clever Cloud API (~257 commands) through three MCP tools (`search`, `execute`, `doc`) instead of one tool per endpoint. The agent writes JavaScript code that runs against a pre-authenticated `@clevercloud/client` instance, and can fetch Clever Cloud documentation on demand.
 
 ## Architecture
 
