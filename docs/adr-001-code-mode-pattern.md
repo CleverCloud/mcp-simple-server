@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-We need an MCP server that gives LLM agents access to the full Clever Cloud API (~177 commands across 43 categories when this was decided, 257 across 53 with `@clevercloud/client` 12.6.13). The traditional approach of exposing one MCP tool per API endpoint would create 177+ tool definitions, consuming tens of thousands of tokens in every LLM context window just for tool descriptions.
+We need an MCP server that gives LLM agents access to the full Clever Cloud API (~177 commands across 43 categories when this was decided). The traditional approach of exposing one MCP tool per API endpoint would create 177+ tool definitions, consuming tens of thousands of tokens in every LLM context window just for tool descriptions.
 
 We made previous tests of very simple MCP servers relying on generic tools. Cloudflare explored a comparable approach they named "Code Mode" for their MCP server: instead of many tools, expose just two (`search` + `execute`) that let the LLM discover API endpoints and compose calls by writing code. They reported reducing their context usage by 99.9%.
 
@@ -20,13 +20,15 @@ However, Cloudflare's implementation relies on processing a raw OpenAPI specific
 
 - `search`: text-based filtering over a static command catalog
 - `execute`: runs JavaScript code with a pre-authenticated `CcApiClient` and all command classes in scope
-- `doc`: searches the Clever Cloud documentation index (parsed from the site's `llms.txt`) or fetches a page as markdown via content negotiation (`Accept: text/markdown`)
+- `doc`: searches the index of the Clever Cloud documentation, its `llms.txt`, or fetches a page as markdown
 
-**Rationale**: ~177 commands at ~100 tokens each = ~17,000 tokens per context. Three tools with concise descriptions use ~700 tokens total. The LLM discovers what it needs on demand via `search` (for API commands) or `doc` (for conceptual guidance — runtimes, add-ons, environment variables, deployment model, etc.) that the API catalog alone doesn't expose.
+`doc` loads the index on first use, and asks for markdown through content negotiation (`Accept: text/markdown`).
+
+**Rationale**: ~177 commands at ~100 tokens each = ~17,000 tokens per context. Three tools with concise descriptions use ~700 tokens total. Measured again in December 2026, with `@clevercloud/client` 12.6.13: 257 commands at ~110–125 tokens each would take ~28,000–32,000 tokens, and the three tools take ~1,000. The LLM discovers what it needs on demand via `search` (for API commands) or `doc` (for conceptual guidance — runtimes, add-ons, environment variables, deployment model, etc.) that the API catalog alone doesn't expose.
 
 ### 2. Use `@clevercloud/client` commands directly (no OpenAPI spec processing)
 
-**Decision**: The execute tool exposes the client's command classes (`ListApplicationCommand`, `CreateDomainCommand`, etc.) rather than raw REST calls.
+**Decision**: The execute tool exposes the command classes of the client, such as `ListApplicationCommand`, rather than raw REST calls.
 
 **Rationale**: The command classes provide:
 - Automatic `ownerId` resolution from `applicationId`/`addonId`
@@ -40,7 +42,9 @@ This is simpler than the OpenAPI-spec-based variant, which requires a spec proce
 
 **Decision**: Execute user-provided code as the body of an `AsyncFunction`, directly in the Node.js process.
 
-**Rationale**: The MCP server runs locally on the user's machine as a stdio process, driven by an agent the user chose to trust with their Clever Cloud account, which often already has broader access to the machine (shell, files). Isolating the code would add complexity for little benefit in that setting; the trade-off is that the code runs with the rights of the server process (environment, files, network), like any local program the user chose to run.
+**Rationale**: The MCP server runs locally on the user's machine as a stdio process. An agent the user chose to trust with their Clever Cloud account drives it, and often already has broader access to the machine (shell, files).
+
+Isolating the code would add complexity for little benefit in that setting. The trade-off is that the code runs with the rights of the server process (environment, files, network), like any local program the user runs.
 
 A configurable timeout (`CC_MCP_TIMEOUT_MS`, default 30s) and the MCP cancellation abort the requests made through the client and stop waiting for the code. They cannot stop the code itself: code ignoring the signal keeps running in the background, an operation the API already processed may have taken effect, and code that keeps the CPU busy blocks the event loop, so the timeout cannot even fire.
 
@@ -49,9 +53,11 @@ A configurable timeout (`CC_MCP_TIMEOUT_MS`, default 30s) and the MCP cancellati
 **Decision**: Support only `api-token` authentication, not OAuth v1.
 
 **Rationale**: OAuth v1 PLAINTEXT requires a multi-step browser flow with consumer key/secret exchange. This is incompatible with a headless MCP server invoked by a CLI tool. API tokens are:
-- Simple to create (one step in the Clever Cloud console)
-- Long-lived and scopable
+- Simple to create (one step in the Clever Cloud console, or `clever tokens create`)
+- Given an expiration date, and revocable
 - Passed via a single environment variable
+
+An API token acts with all the rights of its account: it can't be limited to some organisations or some operations. Limiting what the agent can do goes through the account that creates the token, its organisations and its roles, as the [README](../README.md#security-model) explains.
 
 ### 5. Static command catalog generated by a script
 
@@ -59,20 +65,22 @@ A configurable timeout (`CC_MCP_TIMEOUT_MS`, default 30s) and the MCP cancellati
 
 **Rationale**:
 - No runtime introspection or dynamic import overhead
-- The catalog format is optimized for the `search` tool (class name, category, description, params, alternative required params, named types)
+- The catalog format is optimized for the `search` tool: class name, category, description, params, and named types
 - Regenerated only when upgrading `@clevercloud/client`
+- `@clevercloud/client` is pinned to an exact version: it removes commands in patch releases, which would break the registry
 - The command registry uses static imports for fast startup and TypeScript verification
 
 ### 6. Eager command class loading
 
 **Decision**: All command classes are statically imported at startup into a flat `Record<string, CommandClass>`.
 
-**Rationale**: The MCP server is a long-running process. Loading all commands at startup (< 50ms) avoids per-call dynamic import latency. The LLM accesses commands as `commands.ListApplicationCommand` — a direct, unambiguous mapping from search results to executable code.
+**Rationale**: The MCP server is a long-running process. Loading all commands at startup (~50–70 ms, measured in December 2026 with 257 commands) avoids per-call dynamic import latency. The LLM accesses commands as `commands.ListApplicationCommand` — a direct, unambiguous mapping from search results to executable code.
 
 ## Consequences
 
 - LLM agents can access the full Clever Cloud API surface with minimal token overhead
 - Adding new commands requires regenerating the catalog (`npm run generate-catalog`)
+- Upgrading `@clevercloud/client` can remove or rename commands that agents used: the diff of the catalog shows them
 - No type safety on LLM-generated code (errors are caught at runtime and returned to the LLM)
-- The timeout cancels the client requests, but not the code: CPU-bound infinite loops are not interruptible in a single-threaded Node.js process
+- The timeout cancels the client requests, but not the code: a CPU-bound loop blocks the single-threaded process
 - No multi-tenant safety — this is a single-user, local-execution tool by design
