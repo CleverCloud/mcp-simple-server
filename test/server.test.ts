@@ -49,33 +49,21 @@ test("the built server starts and serves its tools over stdio", { timeout: 30_00
   const result = await client.callTool({ name: "search", arguments: { query: "list application" } });
   assert.match(JSON.stringify(result.content), /ListApplicationCommand/);
 
-  // A promise the executed code leaves rejected must not stop the server
-  await client.callTool({
+  // The code runs in a process of its own, without the token of the server
+  const sandboxed = await client.callTool({
     name: "execute",
-    arguments: { code: 'Promise.reject(new Error("left behind")); return 1;' },
+    arguments: { code: "return typeof process.env.CLEVER_CLOUD_API_TOKEN;" },
   });
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal((await client.listTools()).tools.length, 3);
-  assert.match(stderr, /Ignored unhandled rejection: Error: left behind/);
+  assert.match(JSON.stringify(sandboxed.content), /Result:\\n\\"undefined\\"/);
 
-  // Nor an error it throws from a timer, which must not reveal the token either
-  await client.callTool({
-    name: "execute",
-    arguments: { code: 'setTimeout(() => { throw new Error("thrown " + process.env.CLEVER_CLOUD_API_TOKEN) }); return 1;' },
-  });
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal((await client.listTools()).tools.length, 3);
-  assert.match(stderr, /Ignored uncaught exception: Error: thrown \[REDACTED\]/);
+  // Whatever that process does with its output, its errors or its exit, the server keeps serving
+  for (const code of [
+    'process.stdout.write("noise\\n"); console.log("logged"); return 1;',
+    'Promise.reject(new Error("left behind")); setTimeout(() => { throw new Error("thrown"); }); return 1;',
+    "process.exit(1);",
+  ]) {
+    await client.callTool({ name: "execute", arguments: { code } });
+    assert.equal((await client.listTools()).tools.length, 3, code);
+  }
   assert.doesNotMatch(stderr, /test-token/);
-
-  // The console of the process writes to stderr, leaving stdout to the MCP messages
-  await client.callTool({
-    name: "execute",
-    arguments: {
-      code: 'globalThis.console.log("noise on the console"); globalThis.console.table([1]); process.getBuiltinModule("node:console").log("noise from node:console"); return 1;',
-    },
-  });
-  assert.equal((await client.listTools()).tools.length, 3);
-  assert.match(stderr, /noise on the console/);
-  assert.match(stderr, /noise from node:console/);
 });
