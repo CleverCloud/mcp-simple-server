@@ -65,6 +65,26 @@ describe("execute", () => {
     assert.equal(text, 'Result:\n[\n  "GetProfileCommand",\n  "function"\n]');
   });
 
+  test("gives the code every method of a console", async () => {
+    const client = await connect(createPendingClient().client);
+    const { text, isError } = await execute(
+      client,
+      'console.table([{ a: 1 }]); console.dir({ x: 1 }); console.count(); console.assert(false, "bad"); return 1;',
+    );
+    assert.equal(isError, false);
+    assert.match(text, /\nConsole output:\n┌[─┬]+┐\n/);
+    assert.match(text, /\n\{ x: 1 \}\ndefault: 1\n\[ERROR\] Assertion failed: bad$/);
+  });
+
+  test("traces the frames of the code only", async () => {
+    const client = await connect(createPendingClient().client);
+    const { text } = await execute(client, 'const where = () => console.trace("here");\nwhere();\nreturn 1;');
+    assert.match(
+      text,
+      /\nConsole output:\n\[ERROR\] Trace: here\n\[ERROR\] {5}at line 1, column 29 of the code\n\[ERROR\] {5}at line 2, column 1 of the code$/,
+    );
+  });
+
   test("reports a result JSON cannot represent as a success", async () => {
     const client = await connect(createPendingClient().client);
     const { text, isError } = await execute(client, "const a = { n: 1n }; a.self = a; return a;");

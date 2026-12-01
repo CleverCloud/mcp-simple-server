@@ -1,3 +1,5 @@
+import { Console } from "node:console";
+import { Writable } from "node:stream";
 import { formatWithOptions } from "node:util";
 
 import type { CcApiClient } from "@clevercloud/client/cc-api-client.js";
@@ -129,26 +131,44 @@ function createConsole(budget: number, mask: (text: string) => string) {
   const lines: string[] = [];
   let size = 0;
   let omitted = 0;
+  const push = (prefix: string, text: string) => {
+    if (size >= budget) {
+      omitted++;
+      return;
+    }
+    const line = cutText(mask(prefix + text), budget - size);
+    lines.push(line);
+    // The newline joining the lines counts too
+    size += line.length + 1;
+  };
   const writer =
     (prefix: string) =>
-    (...args: unknown[]) => {
-      if (size >= budget) {
-        omitted++;
-        return;
-      }
-      const line = cutText(mask(prefix + formatWithOptions(INSPECT_OPTIONS, ...args)), budget - size);
-      lines.push(line);
-      // The newline joining the lines counts too
-      size += line.length + 1;
-    };
+    (...args: unknown[]) =>
+      push(prefix, formatWithOptions(INSPECT_OPTIONS, ...args));
+  // The other methods of a console, such as table, dir, time, count or
+  // assert, come from a console of their own, whose output joins the lines
+  const sink = (prefix: string) =>
+    new Writable({
+      write(chunk, _encoding, done) {
+        for (const line of String(chunk).replace(/\n$/, "").split("\n")) push(prefix, line);
+        done();
+      },
+    });
+  const others = new Console({ stdout: sink(""), stderr: sink("[ERROR] "), inspectOptions: INSPECT_OPTIONS });
 
   return {
     console: {
+      ...Object.fromEntries(Object.entries(others).filter(([, method]) => typeof method === "function")),
       log: writer(""),
       info: writer(""),
       debug: writer(""),
       warn: writer("[WARN] "),
       error: writer("[ERROR] "),
+      // The frames of the code only: the others are the server's, and tell where it is installed
+      trace: (...args: unknown[]) => {
+        push("[ERROR] ", args.length > 0 ? `Trace: ${formatWithOptions(INSPECT_OPTIONS, ...args)}` : "Trace");
+        for (const position of codePositions(new Error().stack)) push("[ERROR] ", `    at ${position} of the code`);
+      },
     },
     appendTo: (text: string) => {
       // Masked before any cut, which could otherwise leave part of the token
@@ -245,6 +265,14 @@ const CODE_FRAME = new RegExp(`^\\s+at (?:.* \\()?${SOURCE_URL}:(\\d+):(\\d+)\\)
 // The code becomes the body of a function whose source starts with two lines
 // of header (ECMA-262 CreateDynamicFunction): its line numbers are offset by two
 const HEADER_LINES = 2;
+
+/** Where each frame of the code is, innermost first */
+function codePositions(stack: string | undefined): string[] {
+  return [...(stack ?? "").matchAll(new RegExp(CODE_FRAME.source, "gm"))]
+    .map(([, line, column]) => ({ line: Number(line) - HEADER_LINES, column }))
+    .filter(({ line }) => line >= 1)
+    .map(({ line, column }) => `line ${line}, column ${column}`);
+}
 
 /** Where the innermost frame of the code is, if the stack has one */
 function codePosition(stack: string | undefined): string | undefined {
