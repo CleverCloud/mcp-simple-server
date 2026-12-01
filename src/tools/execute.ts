@@ -40,11 +40,13 @@ Example:
   const apps = await client.send(new commands.ListApplicationCommand({ ownerId: "orga_xxx", withBranches: false }));
   return apps.map(({ id, name, state }) => ({ id, name, state }));
 
-Streams are closed once the execution ends:
-  const stream = await client.stream(new commands.StreamApplicationRuntimeLogCommand({ applicationId: "app_xxx" }));
+Streams are closed once the execution ends. Without until or limit, a stream waits for new lines until it is closed:
+  const stream = await client.stream(new commands.StreamApplicationRuntimeLogCommand({
+    applicationId: "app_xxx", since: new Date(Date.now() - 3600_000), until: new Date(), limit: 20,
+  }));
   const logs = [];
-  stream.onLog((log) => { logs.push(log); if (logs.length === 20) stream.close(); });
-  await stream.start(); // resolves once the stream is closed
+  stream.onLog((log) => logs.push(log));
+  await stream.start(); // resolves once until or limit is reached, or the stream is closed
   return logs;
 
 Notes:
