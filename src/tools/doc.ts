@@ -160,6 +160,8 @@ async function describeHtmlPage(response: Response, url: URL): Promise<string> {
 function checkPageUrl(url: URL): string | undefined {
   if (url.protocol !== "https:") return `Only https:// URLs are allowed (got: ${url.protocol})`;
   if (url.hostname !== ALLOWED_HOST) return `Only ${ALLOWED_HOST} URLs are allowed (got: ${url.hostname})`;
+  // URL leaves the port empty when it's the default one of the protocol
+  if (url.port !== "") return `Only the default port is allowed (got: ${url.port})`;
   return undefined;
 }
 

@@ -174,6 +174,10 @@ describe("doc", () => {
     });
     assert.match((await doc({ url: "http://www.clever.cloud/developers/doc/" })).text, /^Only https:\/\//);
     assert.match((await doc({ url: "https://example.com/" })).text, /^Only www\.clever\.cloud URLs/);
+    assert.equal(
+      (await doc({ url: "https://www.clever.cloud:8443/developers/doc/" })).text,
+      "Only the default port is allowed (got: 8443)",
+    );
     assert.equal(fetch.mock.callCount(), 1);
   });
 
