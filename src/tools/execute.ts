@@ -141,11 +141,17 @@ function describeFailure(error: unknown, signal: AbortSignal, timeoutMs: number)
     const isTimeout = signal.reason instanceof DOMException && signal.reason.name === "TimeoutError";
     return `Error: the execution ${isTimeout ? `timed out after ${timeoutMs} ms` : "was cancelled"}. Its client requests were asked to stop, but some operations may already have taken effect: check the current state before retrying.`;
   }
-  // The error comes from the code, so may have getters that throw
+  // The error comes from the code, so may have getters that throw: each part
+  // is read on its own, and only a part that can't be read is left out
+  return attempt(() => describeError(error)) ?? "Error: the code threw a value that cannot be described";
+}
+
+/** What `read` returns, or undefined if it throws */
+function attempt<T>(read: () => T): T | undefined {
   try {
-    return describeError(error);
+    return read();
   } catch {
-    return "Error: the code threw a value that cannot be described";
+    return undefined;
   }
 }
 
@@ -154,16 +160,41 @@ function describeFailure(error: unknown, signal: AbortSignal, timeoutMs: number)
  * left out: past the code, its frames are the server's, and only tell where
  * it is installed.
  */
-function describeError(error: unknown): string {
+function describeError(error: unknown): string | undefined {
   if (!(error instanceof Error)) return `Error: ${inspectSafely(error)}`;
-  const position = codePosition(error.stack);
+  const summary = summarize(error);
+  if (summary === undefined) return undefined;
+  const position = attempt(() => codePosition(error.stack));
   return [
-    `${error.name}: ${error.message}`,
+    summary,
     position && `    at ${position} of the code`,
-    ...causesOf(error).map((cause) => `Caused by: ${cause}`),
+    ...innerErrorsOf(error),
+    ...(attempt(() => causesOf(error)) ?? []).flatMap(({ text, inner }) => [`Caused by: ${text}`, ...inner]),
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** `name: message`, with a placeholder for the part that can't be read */
+function summarize(error: Error): string | undefined {
+  const name = attempt(() => String(error.name));
+  const message = attempt(() => String(error.message));
+  if (name === undefined && message === undefined) return undefined;
+  return `${name ?? "Error"}: ${message ?? "(message that cannot be read)"}`;
+}
+
+const MAX_INNER_ERRORS = 5;
+
+/** The errors an AggregateError holds, such as the network failures of a request */
+function innerErrorsOf(error: unknown): string[] {
+  if (!attempt(() => error instanceof AggregateError)) return [];
+  const errors = attempt(() => [...((error as AggregateError).errors as unknown[])]) ?? [];
+  const lines = errors.slice(0, MAX_INNER_ERRORS).map((inner) => {
+    const text = attempt(() => (inner instanceof Error ? summarize(inner) : inspectSafely(inner)));
+    return `  - ${text ?? "(an error that cannot be read)"}`;
+  });
+  if (errors.length > MAX_INNER_ERRORS) lines.push(`  - and ${errors.length - MAX_INNER_ERRORS} more`);
+  return lines;
 }
 
 // A frame of the code in a V8 stack trace, such as `    at check (execute-tool-code:4:9)`
@@ -182,18 +213,19 @@ function codePosition(stack: string | undefined): string | undefined {
 const MAX_CAUSES = 5;
 
 /** What led to the error, such as the network failure under a request error */
-function causesOf(error: Error): string[] {
-  const causes: string[] = [];
+function causesOf(error: Error): { text: string; inner: string[] }[] {
+  const causes: { text: string; inner: string[] }[] = [];
   const seen = new Set<unknown>([error]);
-  let cause = error.cause;
+  let cause = attempt(() => error.cause);
   while (cause !== undefined && !seen.has(cause) && causes.length < MAX_CAUSES) {
     seen.add(cause);
     if (!(cause instanceof Error)) {
-      causes.push(inspectSafely(cause));
+      causes.push({ text: inspectSafely(cause), inner: [] });
       break;
     }
-    causes.push(`${cause.name}: ${cause.message}`);
-    cause = cause.cause;
+    const current: Error = cause;
+    causes.push({ text: summarize(current) ?? "(an error that cannot be read)", inner: innerErrorsOf(current) });
+    cause = attempt(() => current.cause);
   }
   return causes;
 }

@@ -96,8 +96,42 @@ describe("execute", () => {
       "Error: e\n    at line 1, column 11 of the code",
     );
     assert.equal(
-      (await execute(client, 'const e = new Error(); Object.defineProperty(e, "name", { get() { throw 1; } }); throw e;')).text,
-      "Error: the code threw a value that cannot be described",
+      // The stack reads the name too: the position is lost with it
+      (await execute(client, 'const e = new Error("e"); Object.defineProperty(e, "name", { get() { throw 1; } }); throw e;')).text,
+      "Error: e",
+    );
+    assert.equal(
+      (await execute(client, 'const e = new Error("e"); Object.defineProperty(e, "cause", { get() { throw 1; } }); throw e;')).text,
+      "Error: e\n    at line 1, column 11 of the code",
+    );
+    assert.equal(
+      (await execute(client, 'const e = new Error("e"); e.message = Symbol("s"); throw e;')).text,
+      "Error: Symbol(s)",
+    );
+    const unreadable = 'const e = new Error(); for (const key of ["name", "message", "stack"]) Object.defineProperty(e, key, { get() { throw 1; } }); throw e;';
+    assert.equal((await execute(client, unreadable)).text, "Error: the code threw a value that cannot be described");
+  });
+
+  test("describes an error whose traps throw without letting it escape, token masked", async () => {
+    const client = await connect(createPendingClient().client);
+    const trap = '{ getPrototypeOf() { throw new Error("leak secret-token"); } }';
+    for (const code of [
+      `throw new Proxy(new Error("p"), ${trap});`,
+      `throw new AggregateError([new Proxy({}, ${trap})], "many");`,
+    ]) {
+      const { text, isError } = await execute(client, code);
+      assert.equal(isError, true);
+      assert.ok(!text.includes("secret"), text);
+    }
+  });
+
+  test("lists the errors an AggregateError holds, also as a cause", async () => {
+    const client = await connect(createPendingClient().client);
+    const code =
+      'throw new TypeError("fetch failed", { cause: new AggregateError([new Error("connect ECONNREFUSED ::1"), new Error("connect ECONNREFUSED 127.0.0.1")], "") });';
+    assert.equal(
+      (await execute(client, code)).text,
+      "TypeError: fetch failed\n    at line 1, column 7 of the code\nCaused by: AggregateError: \n  - Error: connect ECONNREFUSED ::1\n  - Error: connect ECONNREFUSED 127.0.0.1",
     );
   });
 
