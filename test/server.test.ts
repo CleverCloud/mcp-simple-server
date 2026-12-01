@@ -67,4 +67,15 @@ test("the built server starts and serves its tools over stdio", { timeout: 30_00
   assert.equal((await client.listTools()).tools.length, 3);
   assert.match(stderr, /Ignored uncaught exception: Error: thrown \[REDACTED\]/);
   assert.doesNotMatch(stderr, /test-token/);
+
+  // The console of the process writes to stderr, leaving stdout to the MCP messages
+  await client.callTool({
+    name: "execute",
+    arguments: {
+      code: 'globalThis.console.log("noise on the console"); globalThis.console.table([1]); process.getBuiltinModule("node:console").log("noise from node:console"); return 1;',
+    },
+  });
+  assert.equal((await client.listTools()).tools.length, 3);
+  assert.match(stderr, /noise on the console/);
+  assert.match(stderr, /noise from node:console/);
 });

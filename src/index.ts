@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { Console } from "node:console";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,6 +18,14 @@ const pkgPath = join(import.meta.dirname, "../package.json");
 const { name, version } = JSON.parse(readFileSync(pkgPath, "utf-8"));
 
 async function main() {
+  // The MCP messages go over stdout: whatever else logs to the console, such as
+  // the debug mode of the client or the executed code, goes to stderr instead.
+  // The methods are replaced on the console itself, which `node:console` gives too.
+  const toStderr = new Console({ stdout: process.stderr, stderr: process.stderr });
+  for (const [name, method] of Object.entries(toStderr)) {
+    if (typeof method === "function") Object.assign(console, { [name]: method });
+  }
+
   const config = getConfig();
   const client = createClient(config);
 
