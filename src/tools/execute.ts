@@ -14,6 +14,8 @@ const AsyncFunction = async function () {}.constructor as new (
 ) => (...args: unknown[]) => Promise<unknown>;
 // Names the code in stack traces, to tell its frames apart from the others
 const SOURCE_URL = "execute-tool-code";
+// Every execution gets the same command classes: one must not change them for the next
+Object.freeze(commands);
 
 export function registerExecuteTool(
   server: McpServer,

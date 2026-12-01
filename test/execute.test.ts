@@ -58,6 +58,13 @@ describe("execute", () => {
     assert.equal(text, 'Result:\n{\n  "ok": true\n}\n\nConsole output:\nfound { id: 1 }');
   });
 
+  test("shares command classes that no execution can replace", async () => {
+    const client = await connect(createPendingClient().client);
+    await execute(client, "commands.GetProfileCommand = class {}; delete commands.ListApplicationCommand;");
+    const { text } = await execute(client, "return [commands.GetProfileCommand.name, typeof commands.ListApplicationCommand];");
+    assert.equal(text, 'Result:\n[\n  "GetProfileCommand",\n  "function"\n]');
+  });
+
   test("reports a result JSON cannot represent as a success", async () => {
     const client = await connect(createPendingClient().client);
     const { text, isError } = await execute(client, "const a = { n: 1n }; a.self = a; return a;");
