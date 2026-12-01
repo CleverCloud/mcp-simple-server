@@ -35,7 +35,7 @@ In scope:
 - signal: aborts on timeout or cancellation; the client requests already use it
 
 Example:
-  const apps = await client.send(new commands.ListApplicationCommand({ ownerId: "orga_xxx" }));
+  const apps = await client.send(new commands.ListApplicationCommand({ ownerId: "orga_xxx", withBranches: false }));
   return apps.map(({ id, name, state }) => ({ id, name, state }));
 
 Streams are closed once the execution ends:

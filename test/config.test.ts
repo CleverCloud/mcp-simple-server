@@ -9,6 +9,13 @@ describe("getConfig", () => {
     assert.throws(() => getConfig({ CLEVER_CLOUD_API_TOKEN: "  " }), /CLEVER_CLOUD_API_TOKEN/);
   });
 
+  test("rejects a variable reference the MCP client left unexpanded", () => {
+    assert.throws(
+      () => getConfig({ CLEVER_CLOUD_API_TOKEN: "${CLEVER_CLOUD_API_TOKEN}" }),
+      /a variable reference the MCP client could not expand/,
+    );
+  });
+
   test("defaults the optional values, also when they are empty", () => {
     assert.deepEqual(getConfig({ CLEVER_CLOUD_API_TOKEN: "token", CC_MCP_TIMEOUT_MS: "" }), {
       apiToken: "token",
