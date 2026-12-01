@@ -12,8 +12,10 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
       "CLEVER_CLOUD_API_TOKEN environment variable is required. Create an API token at https://console.clever-cloud.com/users/me/api-tokens",
     );
   }
-  // An MCP client passes a reference to an unset variable as is, such as `${CLEVER_CLOUD_API_TOKEN}`
-  if (/^\$\{.*\}$/.test(apiToken)) {
+  // An MCP client passes a reference to an unset variable as is, such as
+  // `${CLEVER_CLOUD_API_TOKEN}`, or `$CLEVER_CLOUD_API_TOKEN` and `%CLEVER_CLOUD_API_TOKEN%`
+  // for clients that follow the syntax of a shell
+  if (/^(?:\$\{.*\}|\$[A-Za-z_]\w*|%[A-Za-z_]\w*%)$/.test(apiToken)) {
     throw new Error(
       `CLEVER_CLOUD_API_TOKEN holds "${apiToken}", a variable reference the MCP client could not expand: set that variable in the environment of the client`,
     );

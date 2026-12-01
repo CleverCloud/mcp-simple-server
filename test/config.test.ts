@@ -10,10 +10,12 @@ describe("getConfig", () => {
   });
 
   test("rejects a variable reference the MCP client left unexpanded", () => {
-    assert.throws(
-      () => getConfig({ CLEVER_CLOUD_API_TOKEN: "${CLEVER_CLOUD_API_TOKEN}" }),
-      /a variable reference the MCP client could not expand/,
-    );
+    for (const reference of ["${CLEVER_CLOUD_API_TOKEN}", "$CLEVER_CLOUD_API_TOKEN", "%CLEVER_CLOUD_API_TOKEN%"]) {
+      assert.throws(
+        () => getConfig({ CLEVER_CLOUD_API_TOKEN: reference }),
+        /a variable reference the MCP client could not expand/,
+      );
+    }
   });
 
   test("defaults the optional values, also when they are empty", () => {
