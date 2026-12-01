@@ -62,7 +62,7 @@ Notes:
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     },
     async ({ code }, { signal: cancellation }) => {
-      const signal = AbortSignal.any([cancellation, AbortSignal.timeout(config.executionTimeoutMs)]);
+      const signal = AbortSignal.any([withErrorReason(cancellation), AbortSignal.timeout(config.executionTimeoutMs)]);
       const output = createConsole(config.maxOutputLength, (text) => maskToken(text, config.apiToken));
       const execution = createExecutionClient(client, signal);
       const aborted = Promise.withResolvers<never>();
@@ -88,6 +88,23 @@ Notes:
       }
     },
   );
+}
+
+/**
+ * A signal that aborts along with `signal`, always with an Error as its
+ * reason: the MCP SDK cancels a call with the reason its client gave, a string
+ * that the code would otherwise catch instead of an error
+ */
+function withErrorReason(signal: AbortSignal): AbortSignal {
+  const controller = new AbortController();
+  const abort = () => {
+    const { reason } = signal;
+    const detail = typeof reason === "string" && reason ? `: ${reason}` : "";
+    controller.abort(reason instanceof Error ? reason : new DOMException(`The call was cancelled${detail}`, "AbortError"));
+  };
+  if (signal.aborted) abort();
+  else signal.addEventListener("abort", abort, { once: true });
+  return controller.signal;
 }
 
 /**

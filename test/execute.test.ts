@@ -151,10 +151,13 @@ describe("execute", () => {
     const cancellation = new AbortController();
     const call = execute(client, "await client.send({});", { signal: cancellation.signal });
     while (signals.length === 0) await new Promise((resolve) => setImmediate(resolve));
-    cancellation.abort();
+    cancellation.abort("the user stopped it");
     await assert.rejects(call);
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(signals[0]?.aborted, true);
+    // The code catches an error, not the string the MCP client gave as a reason
+    assert.ok(signals[0]?.reason instanceof Error);
+    assert.equal(signals[0]?.reason.name, "AbortError");
   });
 
   test("closes the streams left open, including one still opening when the execution ends", async () => {
