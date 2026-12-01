@@ -62,32 +62,42 @@ Notes:
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     },
     async ({ code }, { signal: cancellation }) => {
-      const signal = AbortSignal.any([withErrorReason(cancellation), AbortSignal.timeout(config.executionTimeoutMs)]);
-      const output = createConsole(config.maxOutputLength, (text) => maskToken(text, config.apiToken));
-      const execution = createExecutionClient(client, signal);
-      const aborted = Promise.withResolvers<never>();
-      const onAbort = () => aborted.reject(signal.reason);
-      signal.addEventListener("abort", onAbort, { once: true });
-
+      // Whatever escapes the handler, the SDK sends back as is, without masking
+      // the token or keeping to the budget: nothing must escape it
       try {
-        signal.throwIfAborted();
-        const source = `${code}\n//# sourceURL=${SOURCE_URL}`;
-        const run = new AsyncFunction("client", "commands", "console", "signal", source);
-        // Racing the abort answers on time even if the code ignores the signal,
-        // the code then keeps running in the background until it settles
-        const result = await Promise.race([
-          run(execution.client, commands, output.console, execution.signal),
-          aborted.promise,
-        ]);
-        return textResult(output.appendTo(formatResult(result)));
+        return await runCode(code, cancellation);
       } catch (error) {
-        return textResult(output.appendTo(describeFailure(error, signal, config.executionTimeoutMs)), true);
-      } finally {
-        signal.removeEventListener("abort", onAbort);
-        execution.close();
+        return textResult(`Error: the server could not run the code: ${inspectSafely(error)}`, true);
       }
     },
   );
+
+  async function runCode(code: string, cancellation: AbortSignal) {
+    const signal = AbortSignal.any([withErrorReason(cancellation), AbortSignal.timeout(config.executionTimeoutMs)]);
+    const output = createConsole(config.maxOutputLength, (text) => maskToken(text, config.apiToken));
+    const execution = createExecutionClient(client, signal);
+    const aborted = Promise.withResolvers<never>();
+    const onAbort = () => aborted.reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    try {
+      signal.throwIfAborted();
+      const source = `${code}\n//# sourceURL=${SOURCE_URL}`;
+      const run = new AsyncFunction("client", "commands", "console", "signal", source);
+      // Racing the abort answers on time even if the code ignores the signal,
+      // the code then keeps running in the background until it settles
+      const result = await Promise.race([
+        run(execution.client, commands, output.console, execution.signal),
+        aborted.promise,
+      ]);
+      return textResult(output.appendTo(formatResult(result)));
+    } catch (error) {
+      return textResult(output.appendTo(describeFailure(error, signal, config.executionTimeoutMs)), true);
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+      execution.close();
+    }
+  }
 }
 
 /**
