@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { Config } from "../config.ts";
+import { matchTerms, quoteQuery, toTerms } from "./matching.ts";
 import type { TextResult } from "./result.ts";
 
 const LLMS_TXT_URL = "https://www.clever.cloud/developers/llms.txt";
@@ -43,6 +44,7 @@ The documentation covers concepts, runtimes, add-ons, CLI, deployment, and refer
           .string()
           .trim()
           .min(1)
+          .max(500)
           .optional()
           .describe(
             'Keywords to search in page titles, descriptions, and categories. Examples: "environment variables", "postgresql", "deploy nodejs"',
@@ -62,7 +64,7 @@ The documentation covers concepts, runtimes, add-ons, CLI, deployment, and refer
       }
       try {
         if (query !== undefined) {
-          const terms = toSearchTerms(query);
+          const terms = toTerms(query);
           if (terms.length === 0) return textResult("The query needs at least one letter or digit.", true);
           return textResult(searchIndex(await loadIndex(signal), query, terms));
         }
@@ -75,30 +77,37 @@ The documentation covers concepts, runtimes, add-ons, CLI, deployment, and refer
   );
 }
 
-// Both the query and the index are stripped of punctuation so that "nodejs"
-// matches "Node.js", "github" matches "GitHub" and "12factor" matches "12-factor"
-function toSearchTerms(query: string): string[] {
-  return query.split(/\s+/).map(collapse).filter(Boolean);
-}
-
-function collapse(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "");
-}
+// Pages that hold only some of the terms can be many: only the best are listed
+const MAX_PARTIAL_PAGES = 10;
 
 function searchIndex(index: DocEntry[], query: string, terms: string[]): string {
-  const matches = index.filter((entry) => {
-    const haystack = collapse(`${entry.category} ${entry.title} ${entry.description} ${entry.url}`);
-    return terms.every((term) => haystack.includes(term));
+  const { matches, partial, terms: kept } = matchTerms(index, terms, {
+    textOf: (entry) => `${entry.category} ${entry.title} ${entry.description} ${entry.url}`,
+    nameOf: (entry) => entry.title,
   });
   if (matches.length === 0) {
     const categories = [...new Set(index.map((entry) => entry.category))];
-    return `No documentation pages found for "${query}". Available categories: ${categories.join(", ")}`;
+    return `No documentation pages found for ${quoteQuery(query)}. Available categories: ${categories.join(", ")}`;
   }
-  const formatted = matches.map((entry) => {
+  // Pages whose title holds the terms, as whole words, are the most likely to
+  // be wanted: "bun" lists "Bun application runtime" before "Ruby", whose text
+  // says "bundler", and "logs" doesn't lead with "Login with Clever Cloud".
+  // Partial matches are already ranked.
+  const titleMatches = (entry: DocEntry) => {
+    const words = toTerms(entry.title);
+    return kept.filter((term) => words.includes(term)).length;
+  };
+  const shown = partial
+    ? matches.slice(0, MAX_PARTIAL_PAGES)
+    : matches.toSorted((a, b) => titleMatches(b) - titleMatches(a));
+  const formatted = shown.map((entry) => {
     const description = entry.description ? `\n  ${entry.description}` : "";
     return `- [${entry.category}] ${entry.title}\n  ${entry.url}${description}`;
   });
-  return `Found ${matches.length} page(s). Use the \`url\` parameter to read one in full.\n\n${formatted.join("\n\n")}`;
+  const header = partial
+    ? `No page matches every term of ${quoteQuery(query)}: these ${shown.length} match some of them, best first.`
+    : `Found ${matches.length} page(s).`;
+  return `${header} Use the \`url\` parameter to read one in full.\n\n${formatted.join("\n\n")}`;
 }
 
 async function fetchPage(

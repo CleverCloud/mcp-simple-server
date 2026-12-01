@@ -51,6 +51,43 @@ describe("search", () => {
     assert.match(text.split("## ")[1] ?? "", /^\w*Application\w*Command\n/);
   });
 
+  test("ignores punctuation and a final plural", async () => {
+    assert.match((await search("environment-variable")).text, /^Found \d+ command\(s\):\n\n## \w*EnvironmentVariable\w*Command\n/);
+    assert.match((await search("logs")).text, /^Found \d+ commands, showing 10\..*\n\n## \w*Log\w*Command\n/);
+    assert.equal((await search("---")).isError, true);
+  });
+
+  test("leaves out the words that say nothing of what the query looks for", async () => {
+    assert.match((await search("how can I delete the application")).text, /^Found \d+ commands.*\n\n## DeleteApplicationCommand\n/);
+    assert.match((await search("addresses")).text, /\n## \w*Address\w*Command\n/);
+    // Stop words don't take the place of the terms that count
+    assert.match((await search(`${"the ".repeat(20)}CreateOrganisationCommand`)).text, /^Found 1 command\(s\):/);
+  });
+
+  test("leaves out short words that tell nothing, and leads with the command named after the query", async () => {
+    assert.match((await search("read the environment of an application")).text, /\n## GetEnvironmentCommand\n/);
+    assert.match((await search("my add-ons")).text, /^Found \d+ commands.*\n\n## \w*Addon\w*Command\n/);
+    assert.match((await search("list my organisations")).text, /^Found \d+ commands.*\n\n## ListOrganisationCommand\n/);
+  });
+
+  test("completes a short list with the commands holding some of the terms", async () => {
+    const { text } = await search("recent logs of my application");
+    assert.match(text, /^Found 1 command\(s\):\n\n## ListLogDrainCommand\n/);
+    assert.match(text, /\n\nThese hold only some of the terms, best first:\n\n## \w+\n[\s\S]*\n## StreamApplicationRuntimeLogCommand\n/);
+    assert.equal(text.match(/^## /gm)?.length, 10);
+  });
+
+  test("refuses a query too long to be a search", async () => {
+    assert.equal((await search("x ".repeat(300))).isError, true);
+  });
+
+  test("ranks the commands holding some of the terms when none holds them all", async () => {
+    const { text, isError } = await search("create postgresql addon");
+    assert.equal(isError, false);
+    assert.match(text, /^No command matches every term of "create postgresql addon": these match some of them, best first\.\n/);
+    assert.match(text, /\n## CreateAddonCommand\n/);
+  });
+
   test("suggests the categories when nothing matches", async () => {
     const { text, isError } = await search("no-such-thing");
     assert.equal(isError, false);

@@ -130,6 +130,29 @@ describe("doc", () => {
     assert.equal(text, 'No documentation pages found for "kubernetes". Available categories: Runtimes, Add-ons');
   });
 
+  test("lists first the pages whose title holds the terms", async () => {
+    const index = `## Runtimes
+- [Ruby](https://www.clever.cloud/developers/doc/applications/ruby/): Installs the gems with bundler
+- [Bun](https://www.clever.cloud/developers/doc/applications/bun/): Deploy Bun applications
+- [Bundles](https://www.clever.cloud/developers/doc/bundles/): Deploy several Bun applications at once
+`;
+    mockFetch(() => new Response(index));
+    const doc = await connect();
+    const { text } = await doc({ query: "bun" });
+    assert.match(text, /^Found 3 page\(s\)\./);
+    assert.ok(text.indexOf("] Bun\n") < text.indexOf("] Ruby"), "the page named after the term comes first");
+    assert.ok(text.indexOf("] Ruby") < text.indexOf("] Bundles"), "a title word that only starts with the term doesn't count");
+  });
+
+  test("ranks the pages holding some of the terms when none holds them all", async () => {
+    mockFetch();
+    const doc = await connect();
+    const { text, isError } = await doc({ query: "deploy nodejs and postgresql on kubernetes" });
+    assert.equal(isError, false);
+    assert.match(text, /^No page matches every term of "deploy nodejs and postgresql on kubernetes": these 2 match some of them, best first\./);
+    assert.ok(text.indexOf("Node.js") < text.indexOf("PostgreSQL"), "the page holding more terms comes first");
+  });
+
   test("rejects queries without letters or digits, and calls with both or no params", async () => {
     mockFetch();
     const doc = await connect();
