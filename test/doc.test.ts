@@ -184,7 +184,7 @@ describe("doc", () => {
   test("points to the new address of a page that moved, without following it", async () => {
     const fetch = mockFetch();
     const doc = await connect();
-    const moved = { text: "This page moved to https://www.clever.cloud/developers/doc/new/: fetch that URL instead.", isError: true };
+    const moved = { text: "This page moved to https://www.clever.cloud/developers/doc/new/: fetch that URL instead.", isError: false };
 
     assert.deepEqual(await doc({ url: "https://www.clever.cloud/renamed" }), moved);
     assert.deepEqual(await doc({ url: "https://www.clever.cloud/alias" }), moved);
