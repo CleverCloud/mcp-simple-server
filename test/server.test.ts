@@ -57,4 +57,14 @@ test("the built server starts and serves its tools over stdio", { timeout: 30_00
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal((await client.listTools()).tools.length, 3);
   assert.match(stderr, /Ignored unhandled rejection: Error: left behind/);
+
+  // Nor an error it throws from a timer, which must not reveal the token either
+  await client.callTool({
+    name: "execute",
+    arguments: { code: 'setTimeout(() => { throw new Error("thrown " + process.env.CLEVER_CLOUD_API_TOKEN) }); return 1;' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal((await client.listTools()).tools.length, 3);
+  assert.match(stderr, /Ignored uncaught exception: Error: thrown \[REDACTED\]/);
+  assert.doesNotMatch(stderr, /test-token/);
 });

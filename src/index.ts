@@ -26,6 +26,12 @@ async function main() {
     const description = maskToken(inspectSafely(reason), config.apiToken);
     console.error(`Ignored unhandled rejection: ${description.slice(0, 2_000)}`);
   });
+  // It may also throw outside of its own flow, from a timer or a stream
+  // listener: Node.js would print the error, token included, and exit. The
+  // whole error is logged, as it may come from the server's own code too.
+  process.on("uncaughtException", (error) => {
+    console.error(`Ignored uncaught exception: ${maskToken(inspectSafely(error), config.apiToken)}`);
+  });
 
   const server = new McpServer({ name, version });
 
