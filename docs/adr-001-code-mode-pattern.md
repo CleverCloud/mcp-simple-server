@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-We need an MCP server that gives LLM agents access to the full Clever Cloud API (~177 commands across 43 categories when this was decided, 245 across 49 with `@clevercloud/client` 12.6). The traditional approach of exposing one MCP tool per API endpoint would create 177+ tool definitions, consuming tens of thousands of tokens in every LLM context window just for tool descriptions.
+We need an MCP server that gives LLM agents access to the full Clever Cloud API (~177 commands across 43 categories when this was decided, 257 across 53 with `@clevercloud/client` 12.6.13). The traditional approach of exposing one MCP tool per API endpoint would create 177+ tool definitions, consuming tens of thousands of tokens in every LLM context window just for tool descriptions.
 
 We made previous tests of very simple MCP servers relying on generic tools. Cloudflare explored a comparable approach they named "Code Mode" for their MCP server: instead of many tools, expose just two (`search` + `execute`) that let the LLM discover API endpoints and compose calls by writing code. They reported reducing their context usage by 99.9%.
 
