@@ -109,7 +109,9 @@ function withErrorReason(signal: AbortSignal): AbortSignal {
 
 /**
  * A console whose lines are kept, masked then cut to `budget` characters in
- * all, to send back after the result
+ * all, to send back after the result. When both don't fit in the budget, the
+ * console keeps up to a quarter of it: what the code logged, an error for
+ * instance, stays visible next to a large result.
  */
 function createConsole(budget: number, mask: (text: string) => string) {
   const lines: string[] = [];
@@ -137,9 +139,21 @@ function createConsole(budget: number, mask: (text: string) => string) {
       error: writer("[ERROR] "),
     },
     appendTo: (text: string) => {
-      if (lines.length === 0) return text;
+      // Masked before any cut, which could otherwise leave part of the token
+      const result = mask(text);
+      if (lines.length === 0) return result;
       const notice = omitted > 0 ? `\n... (${omitted} more lines omitted)` : "";
-      return `${text}\n\nConsole output:\n${lines.join("\n")}${notice}`;
+      const output = `\n\nConsole output:\n${lines.join("\n")}${notice}`;
+      if (result.length + output.length <= budget) return result + output;
+
+      const cutNotice = "\n... (cut to the output budget)";
+      const resultRoom = budget - Math.min(output.length, Math.floor(budget / 4));
+      const shownResult =
+        result.length <= resultRoom ? result : cutText(result, resultRoom - cutNotice.length) + cutNotice;
+      const outputRoom = budget - shownResult.length;
+      const shownOutput =
+        output.length <= outputRoom ? output : cutText(output, outputRoom - cutNotice.length) + cutNotice;
+      return shownResult + shownOutput;
     },
   };
 }

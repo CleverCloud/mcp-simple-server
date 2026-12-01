@@ -197,6 +197,20 @@ describe("execute", () => {
     assert.ok(text.length <= 10_000);
   });
 
+  test("keeps the console output visible next to a result too large for the budget", async () => {
+    const client = await connect(createPendingClient().client);
+    const { text } = await execute(client, 'console.error("IMPORTANT"); return "y".repeat(20_000);');
+    assert.match(text, /^Result:\n"y+\n\.\.\. \(cut to the output budget\)\n\nConsole output:\n\[ERROR\] IMPORTANT$/);
+    assert.ok(text.length <= 10_000);
+  });
+
+  test("masks the API token in a large result before cutting it", async () => {
+    const client = await connect(createPendingClient().client);
+    const { text } = await execute(client, 'console.log("logged"); return "y".repeat(7_490) + "secret-token" + "y".repeat(5_000);');
+    assert.ok(!text.includes("secret"));
+    assert.ok(text.length <= 10_000);
+  });
+
   test("keeps the console output within the output budget", async () => {
     const client = await connect(createPendingClient().client);
     const { text } = await execute(client, 'for (let i = 0; i < 10_000; i++) console.log("line", i); return 1;');
