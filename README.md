@@ -47,7 +47,7 @@ The server reads these environment variables:
 | `CLEVER_CLOUD_API_TOKEN` | None, required | A Clever Cloud API token | The token the client signs in with |
 | `CC_MCP_TIMEOUT_MS` | `30000` | 1000 to 2147483647 | Timeout of an `execute` call, in milliseconds |
 | `CC_MCP_MAX_OUTPUT` | `50000` | 1000 to 10000000 | Maximum length of a tool response, in characters |
-| `XDG_CACHE_HOME` | `~/.cache` | An absolute path | Where the client caches the owner of each resource, in `mcp-simple-server/resource-id-cache.json` |
+| `XDG_CACHE_HOME` | `~/.cache` | An absolute path | Where the client caches the owner of each resource, in `mcp-simple-server/`, one file per account |
 
 The server refuses to start on a value it can't accept, and says why.
 
